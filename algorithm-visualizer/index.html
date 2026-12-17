@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algorithm Visualizer</title>
+<meta name="claude:search" content="An interactive algorithm visualizer that animates sorting algorithms (bubble, insertion, selection, merge and quick sort) as moving bars and pathfinding algorithms (BFS, DFS and Dijkstra) on a grid you can draw walls on. Visitors play, pause, step through and change the speed of each algorithm while live counters compare the work done against its time complexity. Dark plum interface with rose highlights, similar to VisuAlgo or a sorting algorithm animation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, precise study tool; the algorithm is the star
+   IDEA: an oscilloscope bench — a dark screen where each step of the algorithm lights up
+   PICTURE: the live stage (bars or grid) fills the first screen under a modest title
+   COLOUR and TYPE: plum-black ground, dusk bars, rose for "looking at", white for "moving", mint for "done"; Inter Tight + Inter
+   LAYOUT: title, tabs, stage with controls; explanation panel beside it on wide screens, below on phones */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2742;--ink:#f6eef8;--soft:#c9b8cf;--dusk:#8f7aa8;--rose:#ff8fa3;--mint:#8fe3c8;--white:#ffffff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;text-wrap:balance;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:8px}
+.back{display:inline-block;color:var(--soft);text-decoration:none;font-size:14px;margin-bottom:14px;padding:10px 0}.back:hover{color:var(--rose)}
+header h1{font-weight:300;font-size:clamp(32px,5vw,52px);line-height:1.05}
+header p{color:var(--soft);margin:10px 0 0;max-width:62ch}
+.tabs{display:flex;gap:6px;margin-top:22px;flex-wrap:wrap}
+.tab{min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:500}
+.tab[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header class="band"><div class="wrap">
+  <a class="back" href="../">← Back to portfolio</a>
+  <h1>Algorithm Visualizer</h1>
+  <p>Watch classic algorithms work one step at a time. Pick an algorithm, press play, and slow it down or step through it to see exactly what it compares, moves and explores.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-sort" aria-selected="true">Sorting</button>
+    <button class="tab" role="tab" id="tab-path" aria-selected="false">Pathfinding</button>
+  </div>
+</div></header>
+
+<style>
+main.band{padding-top:12px}
+.layout{display:grid;gap:20px}
+@media(min-width:980px){.layout{grid-template-columns:minmax(0,1fr) 340px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.bar-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#2e1d36;cursor:pointer;font-weight:500}
+.ctl:hover{border-color:var(--dusk)}
+.ctl.primary{background:var(--rose);color:#2a0f18;border-color:var(--rose);min-width:96px}
+.ctl[aria-pressed=true]{background:var(--dusk);color:#140b18;border-color:var(--dusk)}
+select.ctl{padding-right:10px}
+.sliders{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;color:var(--soft);font-size:14px}
+.sliders label{display:flex;align-items:center;gap:10px}
+input[type=range]{accent-color:var(--rose);width:140px;height:44px}
+.stage{margin-top:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);padding:12px;position:relative}
+.bars{display:flex;align-items:flex-end;gap:2px;height:clamp(260px,42vh,420px)}
+.bar{flex:1;background:var(--dusk);border-radius:3px 3px 0 0;transition:height .06s linear}
+.bar.c{background:var(--rose)}.bar.s{background:var(--white)}.bar.d{background:var(--mint)}
+.grid{display:grid;gap:1px;background:var(--line);touch-action:none;user-select:none;border-radius:6px;overflow:hidden}
+.cell{aspect-ratio:1;background:var(--bg);position:relative;cursor:crosshair}
+.cell.wt::after{content:"";position:absolute;inset:30%;border-radius:50%;background:#e0b25a}
+.cell.f{background:#5c2c46}
+.cell.v{background:#3e2a63;animation:pop .25s ease-out}
+.cell.p{background:var(--rose)}
+.cell.w{background:var(--dusk)}
+.cell.st{background:var(--mint);cursor:grab}.cell.en{background:var(--white);cursor:grab}
+@keyframes pop{from{transform:scale(.4);border-radius:50%}to{transform:scale(1)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--soft)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:14px}
+.stat{background:#2e1d36;border-radius:10px;padding:10px 12px}
+.stat b{display:block;font:600 24px/1.1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--soft)}
+.hint{font-size:13px;color:var(--soft);margin:10px 0 0}
+[hidden]{display:none!important}
+</style>
+<main class="band"><div class="wrap layout">
+  <section class="panel" aria-label="Visualizer">
+    <div class="bar-row">
+      <select class="ctl" id="alg" aria-label="Algorithm"></select>
+      <button class="ctl primary" id="play">Play</button>
+      <button class="ctl" id="step">Step</button>
+      <button class="ctl" id="reset">Reset</button>
+      <button class="ctl" id="shuffle">New array</button>
+      <span class="bar-row" id="tools" hidden>
+        <button class="ctl" id="t-wall" aria-pressed="true">Draw walls</button>
+        <button class="ctl" id="t-weight" aria-pressed="false">Draw weights</button>
+        <button class="ctl" id="maze">Random maze</button>
+        <button class="ctl" id="clear">Clear board</button>
+      </span>
+    </div>
+    <div class="sliders">
+      <label id="size-wrap">Size <input type="range" id="size" min="8" max="120" value="40"> <span id="size-v">40</span></label>
+      <label>Speed <input type="range" id="speed" min="0" max="100" value="55"></label>
+    </div>
+    <div class="stage" id="stage">
+      <div class="bars" id="bars"></div>
+      <div class="grid" id="grid" hidden></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <p class="hint" id="hint"></p>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <style>
+  .info h2{font-size:32px;font-weight:500;line-height:1.05}
+  .info p{color:var(--soft);margin:12px 0 0}
+  .cx{width:100%;border-collapse:collapse;margin-top:16px;font-size:15px}
+  .cx td{padding:8px 0;border-bottom:1px solid var(--line)}
+  .cx td:last-child{text-align:right;font-family:"Inter Tight",sans-serif;font-weight:600;white-space:nowrap}
+  .info h3{font-size:16px;font-weight:600;margin-top:20px}
+  .ref{margin-top:16px;padding:12px;border-radius:10px;background:#2e1d36;font-size:14px;color:var(--soft)}
+  .ref b{color:var(--ink);font-variant-numeric:tabular-nums}
+  </style>
+  <aside class="panel info" id="info" aria-live="polite"></aside>
+</div></main>
+
+<style>
+footer{color:var(--soft);font-size:14px;padding-top:0}
+footer p{max-width:70ch;margin:0}
+</style>
+<footer class="band"><div class="wrap">
+  <p>How it is built: each algorithm is written as a JavaScript generator that pauses and reports after every comparison, swap or visit. A separate renderer draws each reported step, so any algorithm can be played, paused, sped up or stepped through without changing its logic. Shortcuts: Space to play or pause, → to step.</p>
+</div></footer>
+
+<script>
+{
+try{if(window.self!==window.top)document.querySelector('.back').hidden=true}catch(e){}
+const $=s=>document.querySelector(s);
+const ALGS={
+  bubble:{kind:'sort',name:'Bubble sort',cx:['O(n)','O(n²)','O(n²)','O(1)'],stable:'Yes',
+    about:'Walks through the list again and again, swapping neighbours that are out of order. After each pass the largest remaining value has "bubbled" to the end, so the sorted region grows from the right.',
+    watch:'The mint region on the right growing by one bar per pass. If a pass makes no swaps, the list is already sorted and it stops early, which is why the best case is O(n).',ref:'n2'},
+  insertion:{kind:'sort',name:'Insertion sort',cx:['O(n)','O(n²)','O(n²)','O(1)'],stable:'Yes',
+    about:'Builds a sorted section on the left one item at a time. Each new item slides left past every larger item until it reaches its place, like sorting cards in your hand.',
+    watch:'How little work it does on nearly sorted input. Try Reset after a run, or a small array: the fewer items out of place, the fewer swaps.',ref:'n2'},
+  selection:{kind:'sort',name:'Selection sort',cx:['O(n²)','O(n²)','O(n²)','O(1)'],stable:'No',
+    about:'Scans the unsorted part for the smallest value, then swaps it to the front. It always does the same number of comparisons, no matter how the input looks.',
+    watch:'Compare its swap count with bubble sort on the same array: selection sort makes at most n − 1 swaps, even though it compares just as much.',ref:'n2'},
+  merge:{kind:'sort',name:'Merge sort',cx:['O(n log n)','O(n log n)','O(n log n)','O(n)'],stable:'Yes',
+    about:'Divide and conquer: split the list in half, sort each half recursively, then merge the two sorted halves by repeatedly taking the smaller front item.',
+    watch:'Small sorted runs appearing first, then doubling in size. The list is halved about log₂ n times and each level does about n work, which gives n log n.',ref:'nlogn'},
+  quick:{kind:'sort',name:'Quick sort',cx:['O(n log n)','O(n log n)','O(n²)','O(log n)'],stable:'No',
+    about:'Picks the last item as a pivot, moves everything smaller to its left, and drops the pivot into its final spot. Then it sorts the two sides the same way.',
+    watch:'Each pivot turning mint once it lands in its final position. A bad pivot on already sorted data splits the list unevenly, which is the O(n²) worst case.',ref:'nlogn'},
+  bfs:{kind:'path',name:'Breadth-first search',cx:['O(V + E)','O(V + E)','O(V + E)','O(V)'],stable:null,
+    about:'Explores in rings: every cell one step away, then two steps, and so on, using a queue. On a grid where every move costs the same, the first time it reaches the goal is along a shortest path.',
+    watch:'The even, circular wave. BFS ignores weights, so it may walk straight through gold weight cells that Dijkstra would avoid.'},
+  dfs:{kind:'path',name:'Depth-first search',cx:['O(V + E)','O(V + E)','O(V + E)','O(V)'],stable:null,
+    about:'Follows one direction as far as it can using a stack, and only backtracks at a dead end. It visits every reachable cell eventually but makes no promise about path length.',
+    watch:'The long, winding path it returns. DFS is useful for exploring or detecting cycles, but not for finding the shortest route.'},
+  dijkstra:{kind:'path',name:"Dijkstra's algorithm",cx:['O((V+E) log V)','O((V+E) log V)','O((V+E) log V)','O(V)'],stable:null,
+    about:'Always expands the cell with the smallest known distance from the start. Gold weight cells cost 5 to enter instead of 1, and Dijkstra finds the cheapest path as long as no cost is negative.',
+    watch:'How the wave slows down around weight cells and bends to go around them. With no weights it explores like BFS. (Times shown assume a priority queue.)'}
+};
+const els={alg:$('#alg'),play:$('#play'),step:$('#step'),reset:$('#reset'),shuffle:$('#shuffle'),tools:$('#tools'),size:$('#size'),sizeV:$('#size-v'),sizeWrap:$('#size-wrap'),speed:$('#speed'),bars:$('#bars'),grid:$('#grid'),legend:$('#legend'),hint:$('#hint'),stats:$('#stats'),info:$('#info')};
+let mode='sort',gen=null,timer=null,playing=false,finished=false;
+
+/* ---------- player (shared by both modes) ---------- */
+function delay(){return 420*Math.pow(0.935,+els.speed.value)}
+function setPlaying(p){playing=p;els.play.textContent=p?'Pause':(finished?'Replay':'Play')}
+function stop(){clearTimeout(timer);setPlaying(false)}
+function step(){
+  if(finished)return false;
+  if(!gen)gen=mode==='sort'?SORT_GEN[els.alg.value]():PATH_GEN[els.alg.value]();
+  const r=gen.next();
+  if(r.done){finished=true;stop();return false}
+  mode==='sort'?applySort(r.value):applyPath(r.value);
+  return true;
+}
+function tick(){
+  const d=delay(),n=d<12?Math.ceil(12/Math.max(d,.3)):1;
+  for(let i=0;i<n;i++)if(!step()){showStats();return}
+  showStats();
+  timer=setTimeout(tick,Math.max(d,12));
+}
+function play(){
+  if(playing){stop();return}
+  if(finished)resetRun();
+  setPlaying(true);tick();
+}
+function resetRun(){stop();gen=null;finished=false;mode==='sort'?resetSortVisual():clearPathVisual();setPlaying(false);showStats()}
+
+/* ---------- sorting ---------- */
+let arr=[],orig=[],barEls=[],hi=[],cnt={cmp:0,mov:0};
+function newArray(){const n=+els.size.value;orig=Array.from({length:n},()=>5+Math.floor(Math.random()*96));arr=orig.slice();buildBars()}
+function buildBars(){els.bars.innerHTML=arr.map(v=>`<div class="bar" style="height:${v}%"></div>`).join('');barEls=[...els.bars.children];hi=[]}
+function resetSortVisual(){arr=orig.slice();buildBars();cnt={cmp:0,mov:0}}
+function setH(i){barEls[i].style.height=arr[i]+'%'}
+function light(idx,cls){for(const i of hi)barEls[i]&&barEls[i].classList.remove('c','s');hi=idx;for(const i of idx)barEls[i].classList.add(cls)}
+function applySort(e){
+  if(e.c){cnt.cmp++;light(e.c,'c')}
+  else if(e.s){cnt.mov++;for(const i of e.s)setH(i);light(e.s,'s')}
+  else if(e.w){cnt.mov++;setH(e.w[0]);light(e.w,'s')}
+  else if(e.d){for(const i of e.d)barEls[i].classList.add('d')}
+  else if(e.fin){light([], 'c');barEls.forEach(b=>b.classList.add('d'))}
+}
+function swap(a,i,j){const t=a[i];a[i]=a[j];a[j]=t}
+const SORT_GEN={
+  *bubble(){const a=arr,n=a.length;for(let i=0;i<n-1;i++){let sw=false;for(let j=0;j<n-1-i;j++){yield{c:[j,j+1]};if(a[j]>a[j+1]){swap(a,j,j+1);sw=true;yield{s:[j,j+1]}}}yield{d:[n-1-i]};if(!sw)break}yield{fin:1}},
+  *insertion(){const a=arr;for(let i=1;i<a.length;i++){for(let j=i;j>0;j--){yield{c:[j-1,j]};if(a[j-1]>a[j]){swap(a,j-1,j);yield{s:[j-1,j]}}else break}}yield{fin:1}},
+  *selection(){const a=arr,n=a.length;for(let i=0;i<n-1;i++){let m=i;for(let j=i+1;j<n;j++){yield{c:[m,j]};if(a[j]<a[m])m=j}if(m!==i){swap(a,i,m);yield{s:[i,m]}}yield{d:[i]}}yield{fin:1}},
+  *merge(){const a=arr;function* ms(lo,hi){if(hi<=lo)return;const mid=(lo+hi)>>1;yield* ms(lo,mid);yield* ms(mid+1,hi);const L=a.slice(lo,mid+1),R=a.slice(mid+1,hi+1);let i=0,j=0,k=lo;while(i<L.length&&j<R.length){yield{c:[Math.min(lo+i,hi),Math.min(mid+1+j,hi)]};a[k]=L[i]<=R[j]?L[i++]:R[j++];yield{w:[k]};k++}while(i<L.length){a[k]=L[i++];yield{w:[k]};k++}while(j<R.length){a[k]=R[j++];yield{w:[k]};k++}}yield* ms(0,a.length-1);yield{fin:1}},
+  *quick(){const a=arr;function* qs(lo,hi){if(lo>hi)return;if(lo===hi){yield{d:[lo]};return}const p=a[hi];let i=lo;for(let j=lo;j<hi;j++){yield{c:[j,hi]};if(a[j]<p){if(i!==j){swap(a,i,j);yield{s:[i,j]}}i++}}if(i!==hi){swap(a,i,hi);yield{s:[i,hi]}}yield{d:[i]};yield* qs(lo,i-1);yield* qs(i+1,hi)}yield* qs(0,a.length-1);yield{fin:1}}
+};
+
+/* ---------- pathfinding ---------- */
+let rows=17,cols=31,cells=[],start=0,end=0,walls=new Set(),weights=new Map(),tool='wall',pv={vis:0,len:'–',cost:'–',none:false};
+function buildGrid(){
+  const w=els.bars.parentElement.clientWidth||600;
+  cols=Math.max(15,Math.min(41,Math.floor(w/22)));if(cols%2===0)cols--;
+  rows=w<600?19:17;
+  els.grid.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  els.grid.innerHTML='<div class="cell"></div>'.repeat(rows*cols);
+  cells=[...els.grid.children];cells.forEach((c,i)=>c.dataset.i=i);
+  const mid=(rows>>1)*cols;start=mid+3;end=mid+cols-4;walls=new Set();weights=new Map();paint();
+}
+function paint(){cells.forEach((c,i)=>{c.className='cell'+(walls.has(i)?' w':'')+(weights.has(i)?' wt':'')+(i===start?' st':'')+(i===end?' en':'')})}
+function clearPathVisual(){for(const c of cells)c.classList.remove('v','f','p');pv={vis:0,len:'–',cost:'–',none:false}}
+function applyPath(e){
+  if(e.f!==undefined){if(e.f!==end)cells[e.f].classList.add('f')}
+  else if(e.v!==undefined){pv.vis++;if(e.v!==start&&e.v!==end){cells[e.v].classList.remove('f');cells[e.v].classList.add('v')}}
+  else if(e.p!==undefined){if(e.p!==start&&e.p!==end)cells[e.p].classList.add('p')}
+  else if(e.len!==undefined){pv.len=e.len;pv.cost=e.cost}
+  else if(e.none){pv.none=true}
+}
+function nbrs(id){const r=(id/cols)|0,c=id%cols,o=[];if(r>0)o.push(id-cols);if(c<cols-1)o.push(id+1);if(r<rows-1)o.push(id+cols);if(c>0)o.push(id-1);return o.filter(x=>!walls.has(x))}
+const cost=id=>weights.has(id)?5:1;
+function* trace(prev){
+  if(start!==end&&!prev.has(end)){yield{none:1};return}
+  const path=[];let x=end;while(x!==undefined){path.push(x);x=prev.get(x)}path.reverse();
+  let total=0;for(let i=1;i<path.length;i++)total+=cost(path[i]);
+  for(const id of path)yield{p:id};
+  yield{len:path.length-1,cost:total};
+}
+const PATH_GEN={
+  *bfs(){const q=[start],prev=new Map(),seen=new Set([start]);let h=0;while(h<q.length){const u=q[h++];yield{v:u};if(u===end)break;for(const n of nbrs(u))if(!seen.has(n)){seen.add(n);prev.set(n,u);q.push(n);yield{f:n}}}yield* trace(prev)},
+  *dfs(){const st=[start],prev=new Map(),seen=new Set();while(st.length){const u=st.pop();if(seen.has(u))continue;seen.add(u);yield{v:u};if(u===end)break;for(const n of nbrs(u).reverse())if(!seen.has(n)){prev.set(n,u);st.push(n);yield{f:n}}}yield* trace(prev)},
+  *dijkstra(){const dist=new Map([[start,0]]),prev=new Map(),open=new Set([start]),done=new Set();while(open.size){let u=-1,b=Infinity;for(const o of open){const d=dist.get(o);if(d<b){b=d;u=o}}open.delete(u);if(done.has(u))continue;done.add(u);yield{v:u};if(u===end)break;for(const n of nbrs(u)){if(done.has(n))continue;const nd=b+cost(n);if(nd<(dist.get(n)??Infinity)){dist.set(n,nd);prev.set(n,u);open.add(n);yield{f:n}}}}yield* trace(prev)}
+};
+function maze(){resetRun();walls=new Set();weights=new Map();for(let i=0;i<cells.length;i++){if(i===start||i===end)continue;const r=Math.random();if(r<.27)walls.add(i);else if(r<.33)weights.set(i,5)}paint()}
+let drag=null;
+function cellAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.classList.contains('cell')&&els.grid.contains(el)?+el.dataset.i:null}
+function edit(i){
+  if(i===null||i===start||i===end)return;
+  if(drag.t==='wall'){weights.delete(i);drag.on?walls.add(i):walls.delete(i)}
+  else{walls.delete(i);drag.on?weights.set(i,5):weights.delete(i)}
+  paint();
+}
+els.grid.addEventListener('pointerdown',e=>{
+  const i=cellAt(e);if(i===null)return;e.preventDefault();
+  if(playing||gen){resetRun()}
+  if(i===start)drag={t:'start'};else if(i===end)drag={t:'end'};
+  else{drag={t:tool,on:tool==='wall'?!walls.has(i):!weights.has(i)};edit(i)}
+});
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;const i=cellAt(e);if(i===null)return;
+  if(drag.t==='start'||drag.t==='end'){if(i===start||i===end||walls.has(i))return;drag.t==='start'?start=i:end=i;weights.delete(i);paint()}
+  else edit(i);
+});
+window.addEventListener('pointerup',()=>{drag=null});
+
+/* ---------- panels ---------- */
+const LEG={sort:[['var(--dusk)','Unsorted'],['var(--rose)','Comparing'],['var(--white)','Moving'],['var(--mint)','In final place']],
+  path:[['var(--mint)','Start'],['var(--white)','Goal'],['var(--dusk)','Wall'],['#e0b25a','Weight (cost 5)'],['#5c2c46','Frontier'],['#3e2a63','Visited'],['var(--rose)','Path']]};
+function fill(){
+  const k=els.alg.value,a=ALGS[k];
+  els.legend.innerHTML=LEG[mode].map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('');
+  els.hint.textContent=mode==='sort'?'Reset replays the same array, so you can compare algorithms on identical input. New array draws a fresh one.':'Drag on the grid to draw. Drag the mint start or white goal to move them. Weights only matter to Dijkstra.';
+  const rowsH=[['Best case',a.cx[0]],['Average case',a.cx[1]],['Worst case',a.cx[2]],['Extra space',a.cx[3]]];
+  if(a.stable)rowsH.push(['Stable',a.stable]);
+  if(a.kind==='path')rowsH.push(['Shortest path?',k==='dfs'?'No':k==='bfs'?'Unweighted only':'Yes']);
+  els.info.innerHTML=`<h2>${a.name}</h2><p>${a.about}</p><table class="cx"><tbody>${rowsH.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</tbody></table><h3>What to watch</h3><p>${a.watch}</p><div class="ref" id="ref"></div>`;
+  showStats();
+}
+function showStats(){
+  const ref=document.getElementById('ref');
+  if(mode==='sort'){
+    const n=arr.length,n2=Math.round(n*(n-1)/2),nl=Math.round(n*Math.log2(n));
+    els.stats.innerHTML=`<div class="stat"><b>${n}</b><span>Items (n)</span></div><div class="stat"><b>${cnt.cmp}</b><span>Comparisons</span></div><div class="stat"><b>${cnt.mov}</b><span>Swaps and writes</span></div>`;
+    if(ref)ref.innerHTML=`Comparisons so far <b>${cnt.cmp}</b>. For n = ${n}: n(n−1)/2 = <b>${n2}</b>, n log₂ n ≈ <b>${nl}</b>. ${ALGS[els.alg.value].ref==='n2'?'Quadratic sorts land near the first number on random input.':'Divide-and-conquer sorts land near the second.'}`;
+  }else{
+    const open=cells.length-walls.size;
+    els.stats.innerHTML=`<div class="stat"><b>${pv.vis}</b><span>Cells visited</span></div><div class="stat"><b>${pv.none?'None':pv.len}</b><span>Path length</span></div><div class="stat"><b>${pv.none?'–':pv.cost}</b><span>Path cost</span></div>`;
+    if(ref)ref.innerHTML=pv.none?'The goal cannot be reached. Remove some walls and try again.':`Explored <b>${pv.vis}</b> of <b>${open}</b> open cells (${open?Math.round(pv.vis/open*100):0}%). Fewer visits for the same path means a smarter search.`;
+  }
+}
+function setMode(m){
+  stop();mode=m;gen=null;finished=false;
+  $('#tab-sort').setAttribute('aria-selected',m==='sort');$('#tab-path').setAttribute('aria-selected',m==='path');
+  els.bars.hidden=m!=='sort';els.grid.hidden=m!=='path';els.tools.hidden=m!=='path';els.shuffle.hidden=m!=='sort';els.sizeWrap.hidden=m!=='sort';
+  els.alg.innerHTML=Object.entries(ALGS).filter(([,a])=>a.kind===m).map(([k,a])=>`<option value="${k}">${a.name}</option>`).join('');
+  if(m==='sort')resetSortVisual();else{if(!cells.length)buildGrid();clearPathVisual()}
+  setPlaying(false);fill();
+}
+$('#tab-sort').onclick=()=>setMode('sort');$('#tab-path').onclick=()=>setMode('path');
+els.alg.onchange=()=>{resetRun();fill()};
+els.play.onclick=play;
+els.step.onclick=()=>{stop();if(finished)resetRun();step();showStats()};
+els.reset.onclick=resetRun;
+els.shuffle.onclick=()=>{stop();newArray();resetRun()};
+els.size.oninput=()=>{els.sizeV.textContent=els.size.value;stop();newArray();resetRun()};
+$('#t-wall').onclick=()=>{tool='wall';$('#t-wall').setAttribute('aria-pressed','true');$('#t-weight').setAttribute('aria-pressed','false')};
+$('#t-weight').onclick=()=>{tool='weight';$('#t-weight').setAttribute('aria-pressed','true');$('#t-wall').setAttribute('aria-pressed','false')};
+$('#maze').onclick=maze;
+$('#clear').onclick=()=>{resetRun();walls=new Set();weights=new Map();paint()};
+document.addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName))return;
+  if(e.code==='Space'){e.preventDefault();play()}else if(e.key==='ArrowRight'){els.step.click()}
+});
+newArray();setMode('sort');
+}
+</script>
+</body>
+</html>
