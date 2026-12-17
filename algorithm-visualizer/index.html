@@ -38,7 +38,7 @@ header p{color:var(--soft);margin:10px 0 0;max-width:62ch}
 <header class="band"><div class="wrap">
   <a class="back" href="../">← Back to portfolio</a>
   <h1>Algorithm Visualizer</h1>
-  <p>Watch classic algorithms work one step at a time. Pick an algorithm, press play, and slow it down or step through it to see exactly what it compares, moves and explores.</p>
+  <p>Pick an algorithm and press play. You can slow it down or go one step at a time to see every comparison and swap.</p>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tab-sort" aria-selected="true">Sorting</button>
     <button class="tab" role="tab" id="tab-path" aria-selected="false">Pathfinding</button>
@@ -127,7 +127,7 @@ footer{color:var(--soft);font-size:14px;padding-top:0}
 footer p{max-width:70ch;margin:0}
 </style>
 <footer class="band"><div class="wrap">
-  <p>How it is built: each algorithm is written as a JavaScript generator that pauses and reports after every comparison, swap or visit. A separate renderer draws each reported step, so any algorithm can be played, paused, sped up or stepped through without changing its logic. Shortcuts: Space to play or pause, → to step.</p>
+  <p>How it works: each algorithm is a JavaScript generator that pauses after every step (a comparison, a swap, or a visited cell). A separate function draws whatever step it gets back, so play, pause and step-through work the same way for every algorithm. Shortcuts: Space to play or pause, → to step.</p>
 </div></footer>
 
 <script>
